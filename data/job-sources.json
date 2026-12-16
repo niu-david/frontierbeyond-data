@@ -1,0 +1,482 @@
+[
+ {
+  "company": "Agile Space Industries",
+  "city": "Seattle office",
+  "hq": "Colorado",
+  "waHq": false,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.agilespaceindustries.com"
+ },
+ {
+  "company": "Amazon Leo",
+  "city": "Kirkland",
+  "hq": null,
+  "waHq": true,
+  "ats": "amazon",
+  "slug": "Amazon Leo",
+  "careersUrl": null,
+  "website": "https://www.amazon.com/leo"
+ },
+ {
+  "company": "Apex",
+  "city": "Seattle office",
+  "hq": "Los Angeles, CA",
+  "waHq": false,
+  "ats": "ashby",
+  "slug": "apex-technology-inc",
+  "careersUrl": null,
+  "website": "https://www.apexspace.com"
+ },
+ {
+  "company": "ARKA",
+  "city": "Bothell",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.arka.com"
+ },
+ {
+  "company": "AstroSweep",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "Avalanche Energy",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": "ashby",
+  "slug": "avalanchefusion",
+  "careersUrl": null,
+  "website": "https://www.avalanche.energy"
+ },
+ {
+  "company": "BlackSky",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": "greenhouse",
+  "slug": "blacksky",
+  "careersUrl": null,
+  "website": "https://www.blacksky.com"
+ },
+ {
+  "company": "Blue Origin",
+  "city": "Kent",
+  "hq": null,
+  "waHq": true,
+  "ats": "workday",
+  "slug": "blueorigin/wd5/BlueOrigin",
+  "careersUrl": null,
+  "website": "https://www.blueorigin.com"
+ },
+ {
+  "company": "Boeing",
+  "city": "Tukwila and Kent",
+  "hq": "Virginia",
+  "waHq": false,
+  "ats": "workday",
+  "slug": "boeing/wd1/EXTERNAL_CAREERS",
+  "careersUrl": null,
+  "website": "https://www.boeing.com"
+ },
+ {
+  "company": "Constellation Space",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": false,
+  "ats": "ashby",
+  "slug": "constellationspace",
+  "careersUrl": null
+ },
+ {
+  "company": "Firefly Aerospace",
+  "city": "Seattle area",
+  "hq": "Texas",
+  "waHq": false,
+  "ats": "workday",
+  "slug": "fireflyspace/wd115/Firefly",
+  "careersUrl": null,
+  "website": "https://fireflyspace.com"
+ },
+ {
+  "company": "Gravitics",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": "greenhouse",
+  "slug": "graviticsinc",
+  "careersUrl": null,
+  "website": "https://www.gravitics.com"
+ },
+ {
+  "company": "Hubble Network",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": "greenhouse",
+  "slug": "hubblenetwork",
+  "careersUrl": null,
+  "website": "https://hubble.com"
+ },
+ {
+  "company": "Integrate",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": "ashby",
+  "slug": "integrate",
+  "careersUrl": null
+ },
+ {
+  "company": "Interlune",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.interlune.space"
+ },
+ {
+  "company": "Janicki Industries",
+  "city": "Sedro-Woolley",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.janicki.com"
+ },
+ {
+  "company": "Juno Propulsion",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "JX Crystals",
+  "city": "Issaquah",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "K2 Space",
+  "city": "Seattle-area engineering hub",
+  "hq": "Torrance, CA",
+  "waHq": false,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.k2space.com"
+ },
+ {
+  "company": "Karman Space & Defense (Systima)",
+  "city": "Mukilteo",
+  "hq": "California",
+  "waHq": false,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.karman-sd.com"
+ },
+ {
+  "company": "Kymeta",
+  "city": "Redmond",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.kymetacorp.com"
+ },
+ {
+  "company": "Kynthos",
+  "city": "",
+  "hq": null,
+  "waHq": false,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "LiftPort",
+  "city": "Tacoma",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "M42 Space Engineering",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "New Frontier Aerospace",
+  "city": "Kent",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "Off Planet Research",
+  "city": "Everett",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "Orbital Robotics",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": "ashby",
+  "slug": "orbital-robotics",
+  "careersUrl": null,
+  "website": "https://www.orbitalrobotics.space"
+ },
+ {
+  "company": "Planet Enterprises",
+  "city": "Gig Harbor",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "Portal Space Systems",
+  "city": "Bothell",
+  "hq": null,
+  "waHq": true,
+  "ats": "greenhouse",
+  "slug": "portalspacesystems",
+  "careersUrl": null,
+  "website": "https://www.portalspacesystems.com"
+ },
+ {
+  "company": "Powerlight Technologies",
+  "city": "Kent",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://powerlighttech.com"
+ },
+ {
+  "company": "Radian Aerospace",
+  "city": "Renton",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.radianaerospace.com"
+ },
+ {
+  "company": "RBC Signals",
+  "city": "Redmond",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "Reach Space Technologies",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "Rocket Propulsion Systems",
+  "city": "Kent",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "Rocketdyne (L3Harris)",
+  "city": "Redmond",
+  "hq": "Florida (parent)",
+  "waHq": false,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://careers.l3harris.com"
+ },
+ {
+  "company": "Sienna Technologies",
+  "city": "Woodinville",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "Space Exploration Engineering",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "Space Valves",
+  "city": "Puyallup",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "SpaceLaunch",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "SpaceX Starlink",
+  "city": "Redmond",
+  "hq": "Texas",
+  "waHq": false,
+  "ats": "greenhouse",
+  "slug": "spacex",
+  "careersUrl": null,
+  "website": "https://www.spacex.com"
+ },
+ {
+  "company": "Starcloud",
+  "city": "Redmond",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.starcloud.com"
+ },
+ {
+  "company": "Starfish Space",
+  "city": "Kent",
+  "hq": null,
+  "waHq": true,
+  "ats": "ashby",
+  "slug": "starfish-space-inc",
+  "careersUrl": null,
+  "website": "https://www.starfishspace.com"
+ },
+ {
+  "company": "Stoke Space Technologies",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": "greenhouse",
+  "slug": "stokespacetechnologies",
+  "careersUrl": null,
+  "website": "https://www.stokespace.com"
+ },
+ {
+  "company": "The Radiation Team",
+  "city": "Renton",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "US Electrodynamics",
+  "city": "Brewster",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null
+ },
+ {
+  "company": "ViaSat",
+  "city": "Seattle office",
+  "hq": "California",
+  "waHq": false,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://careers.viasat.com"
+ },
+ {
+  "company": "Wave Motion Launch",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.wavemotionlaunch.com"
+ },
+ {
+  "company": "Wibotic",
+  "city": "Seattle",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.wibotic.com"
+ },
+ {
+  "company": "Xanfab",
+  "city": "SeaTac",
+  "hq": null,
+  "waHq": true,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.xanfab.com"
+ },
+ {
+  "company": "Zeno Power",
+  "city": "Seattle",
+  "hq": "Likely DC",
+  "waHq": false,
+  "ats": null,
+  "slug": null,
+  "careersUrl": null,
+  "website": "https://www.zenopower.com"
+ }
+]

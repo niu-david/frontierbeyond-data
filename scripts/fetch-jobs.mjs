@@ -1,0 +1,331 @@
+// Daily scan of open roles at Washington State space and hard tech companies.
+//
+//   node scripts/fetch-jobs.mjs [--out DIR]             refresh jobs.json, roles-ledger.json, history.json
+//   node scripts/fetch-jobs.mjs --discover [--out DIR]  look for job boards for companies with no board set
+//                                                     and write job-discovery.json for a human to review
+//
+// Company list: data/job-sources.json, plus the published "Jobs Companies" sheet tab when
+// JOBS_COMPANIES_CSV is set (sheet rows win). Roles that can't be scanned come from the
+// published "Jobs Manual Roles" tab (JOBS_MANUAL_CSV).
+//
+// Runs on GitHub Actions (free). The output is a public data file the /jobs/ page reads
+// live, so a refresh never needs a Netlify deploy.
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dirname, "..");
+const outIndex = process.argv.indexOf("--out");
+const outDir = outIndex > -1 ? path.resolve(process.argv[outIndex + 1]) : path.join(root, "data");
+await mkdir(outDir, { recursive: true });
+const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+const UA = { "User-Agent": "FrontierBeyond jobs page (frontierbeyond.com/jobs)" };
+
+// ---- Helpers ------------------------------------------------------------------------
+
+async function getJson(url, init = {}) {
+  try {
+    const response = await fetch(url, { ...init, headers: { ...UA, ...(init.headers || {}) }, signal: AbortSignal.timeout(20000) });
+    if (!response.ok) { if (process.env.DEBUG_BOARDS) console.warn(`  ${response.status} ${url}`); return null; }
+    return await response.json();
+  } catch { return null; }
+}
+
+async function getText(url) {
+  try {
+    const response = await fetch(url, { headers: UA, redirect: "follow", signal: AbortSignal.timeout(20000) });
+    return response.ok ? await response.text() : null;
+  } catch { return null; }
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i += 1;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  const [head = [], ...body] = rows.filter((r) => r.some((c) => c.trim()));
+  const keys = head.map((h) => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, ""));
+  return body.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] || "").trim()])));
+}
+
+const WA_PLACES = [
+  "Seattle", "Redmond", "Kent", "Bellevue", "Bothell", "Tukwila", "Kirkland", "Everett", "Renton",
+  "Tacoma", "Woodinville", "Issaquah", "Mukilteo", "Puyallup", "SeaTac", "Sedro-Woolley", "Gig Harbor",
+  "Spokane", "Richland", "Lynnwood", "Auburn", "Federal Way", "Spanaway", "Brewster", "Olympia", "Vancouver, WA",
+  "Arlington, WA", "Fife", "Frederickson", "Moses Lake", "Bremerton", "Marysville", "Burlington, WA", "Kenmore",
+];
+const waPattern = new RegExp(`\\b(${WA_PLACES.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b|,\\s*WA\\b|\\bWA\\s*(,|$|-|\\d)|Washington(?!,? ?D\\.?C)(?! DC)`, "i");
+const remotePattern = /\bremote\b/i;
+
+// Job-function buckets for the filters. First match wins.
+const FUNCTIONS = [
+  ["Software & Data", /software|firmware|embedded|devops|\bdata\b|machine learning|\bml\b|\bai\b|cloud|platform engineer|web|full[- ]?stack|backend|frontend|cyber|security engineer|\bit\b|information technology|network engineer/i],
+  ["GNC & Flight", /\bgnc\b|guidance|navigation|flight (dynamics|software|operations)|astrodynamic|mission (operations|design|engineer)|autonomy|controls? engineer|spacecraft operations/i],
+  ["Engineering", /engineer|scientist|propulsion|structures|thermal|avionics|\brf\b|antenna|electrical|mechanical|systems|test|design|analyst|physicist|chemist|metallurg|material/i],
+  ["Manufacturing & Ops", /technician|machinist|manufactur|assembl|production|quality|inspector|weld|supply chain|procurement|buyer|logistics|facilities|operations|maintenance|planner|warehouse|shipping|composite|fabricat|operator|mechanic|electrician|safety/i],
+  ["Business", /sales|business development|marketing|finance|account|legal|counsel|recruit|people|talent|\bhr\b|human resources|program manager|project manager|product manager|executive|director|chief|office|communications|contracts|admin|assistant|coordinator|strategy|government relations|policy/i],
+];
+export const jobFunction = (title) => FUNCTIONS.find(([, pattern]) => pattern.test(title))?.[0] || "Other";
+
+// ---- Job boards ---------------------------------------------------------------------
+// Each returns [{ title, location, url, posted, remote }] or null if the board can't be read.
+
+const boards = {
+  async greenhouse(slug) {
+    const data = await getJson(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`);
+    return data?.jobs ? data.jobs.map((j) => ({ title: j.title, location: j.location?.name || "", url: j.absolute_url, posted: (j.first_published || j.updated_at || "").slice(0, 10) || null })) : null;
+  },
+  async lever(slug) {
+    const data = await getJson(`https://api.lever.co/v0/postings/${slug}?mode=json`);
+    return Array.isArray(data) ? data.map((j) => ({ title: j.text, location: [j.categories?.location, ...(j.categories?.allLocations || [])].filter(Boolean).join(" / "), url: j.hostedUrl, posted: j.createdAt ? new Date(j.createdAt).toISOString().slice(0, 10) : null, remote: j.workplaceType === "remote" })) : null;
+  },
+  async ashby(slug) {
+    const data = await getJson(`https://api.ashbyhq.com/posting-api/job-board/${slug}`);
+    return data?.jobs ? data.jobs.filter((j) => j.isListed !== false).map((j) => ({ title: j.title, location: [j.location, ...(j.secondaryLocations || []).map((l) => l.location)].filter(Boolean).join(" / "), url: j.jobUrl, posted: j.publishedAt?.slice(0, 10) || null, remote: Boolean(j.isRemote) })) : null;
+  },
+  async smartrecruiters(slug) {
+    const out = [];
+    for (let offset = 0; offset < 1000; offset += 100) {
+      const data = await getJson(`https://api.smartrecruiters.com/v1/companies/${slug}/postings?limit=100&offset=${offset}`);
+      if (!data?.content) return offset ? out : null;
+      for (const j of data.content) out.push({ title: j.name, location: [j.location?.city, j.location?.region, j.location?.country].filter(Boolean).join(", "), url: `https://jobs.smartrecruiters.com/${slug}/${j.id}`, posted: j.releasedDate?.slice(0, 10) || null, remote: Boolean(j.location?.remote) });
+      if (data.content.length < 100) break;
+    }
+    return out;
+  },
+  async workable(slug) {
+    const data = await getJson(`https://apply.workable.com/api/v1/widget/accounts/${slug}`);
+    return data?.jobs ? data.jobs.map((j) => ({ title: j.title, location: [j.city, j.state, j.country].filter(Boolean).join(", "), url: j.url || j.shortlink, posted: j.published_on || null, remote: Boolean(j.telecommuting) })) : null;
+  },
+  // slug: "tenant/wdN/site", e.g. "blueorigin/wd5/BlueOrigin". Searches "Washington" to keep it small.
+  async workday(slug) {
+    const [tenant, wd, site] = slug.split("/");
+    const base = `https://${tenant}.${wd}.myworkdayjobs.com`;
+    const headers = { "Content-Type": "application/json", Accept: "application/json", "Accept-Language": "en-US", Origin: base, Referer: `${base}/${site}`, "User-Agent": "Mozilla/5.0 (compatible; FrontierBeyondJobs/1.0; +https://frontierbeyond.com/jobs/)" };
+    const out = [];
+    for (let offset = 0; offset < 2000; offset += 20) {
+      let data = null;
+      for (let attempt = 0; attempt < 4 && !data; attempt += 1) {
+        if (attempt) await new Promise((r) => setTimeout(r, 4000 * attempt));
+        data = await getJson(`${base}/wday/cxs/${tenant}/${site}/jobs`, { method: "POST", headers, body: JSON.stringify({ appliedFacets: {}, limit: 20, offset, searchText: "Washington" }) });
+      }
+      if (!data?.jobPostings) return offset ? out : null;
+      for (const j of data.jobPostings) out.push({ title: j.title, location: j.locationsText || "", url: `${base}/${site}${j.externalPath}`, posted: null });
+      if (data.jobPostings.length < 20 || offset + 20 >= (data.total || 0)) break;
+      await new Promise((r) => setTimeout(r, 700));
+    }
+    return out;
+  },
+  // slug: a search on amazon.jobs, e.g. "Leo" (Amazon Leo, formerly Project Kuiper).
+  async amazon(slug) {
+    const out = [];
+    for (let offset = 0; offset < 1000; offset += 100) {
+      const data = await getJson(`https://www.amazon.jobs/en/search.json?base_query=${encodeURIComponent(slug)}&loc_query=Washington%2C%20United%20States&country=USA&result_limit=100&offset=${offset}`);
+      if (!data?.jobs) return offset ? out : null;
+      // amazon.jobs search also matches roles that only mention the program; keep space-hardware roles.
+      for (const j of data.jobs.filter((x) => /leo|kuiper|satellite|spacecraft|antenna|payload|avionics|aerospace|\brf\b|gnc|propulsion|launch|ground (station|segment|control)|phased array|orbit/i.test(x.title))) out.push({ title: j.title, location: j.normalized_location || j.location || "", url: `https://www.amazon.jobs${j.job_path}`, posted: j.posted_date ? new Date(j.posted_date).toISOString().slice(0, 10) : null });
+      if (data.jobs.length < 100) break;
+    }
+    return out;
+  },
+};
+
+// ---- Company list -------------------------------------------------------------------
+
+const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+let sources = JSON.parse(await readFile(path.join(root, "data", "job-sources.json"), "utf8"));
+if (process.env.JOBS_COMPANIES_CSV) {
+  const text = await getText(process.env.JOBS_COMPANIES_CSV);
+  if (text) {
+    const rows = parseCsv(text).filter((r) => r.company);
+    const byName = new Map(sources.map((s) => [s.company.toLowerCase(), s]));
+    sources = rows.filter((r) => !/^skip/i.test(r.status || "")).map((r) => {
+      const base = byName.get(r.company.toLowerCase()) || {};
+      return { ...base, company: r.company, city: r.city || r.citywa || base.city || "", waHq: /yes|true|hq/i.test(r.wahq || "") || base.waHq || false, ats: (r.ats || base.ats || "").toLowerCase() || null, slug: r.slug || r.boardslug || base.slug || null, careersUrl: r.careersurl || base.careersUrl || null, website: r.website || base.website || null };
+    });
+  } else console.warn("Companies sheet unavailable; using data/job-sources.json.");
+}
+
+// ---- Discovery ----------------------------------------------------------------------
+
+function candidates(source) {
+  const base = source.company.toLowerCase().replace(/\(.*?\)/g, "").replace(/&/g, "and").replace(/[^a-z0-9 ]/g, "").trim();
+  const words = base.split(/\s+/);
+  const joined = words.join("");
+  const set = new Set([joined, words.join("-"), words[0], `${words[0]}space`, `${joined}inc`, `${joined}space`, `${joined}aerospace`]);
+  for (const suffix of ["inc", "industries", "technologies", "technology", "systems", "corporation", "corp", "space", "aerospace", "engineering", "energy"]) {
+    if (words.at(-1) === suffix && words.length > 1) { set.add(words.slice(0, -1).join("")); set.add(words.slice(0, -1).join("-")); }
+  }
+  return [...set].filter((s) => s.length > 2);
+}
+
+// Finds a job board linked from the company's own careers page or website.
+const LINKED = [
+  ["greenhouse", /(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io\/(?:embed\/job_board\?for=)?([a-z0-9_-]+)/i],
+  ["lever", /jobs\.lever\.co\/([a-z0-9_-]+)/i],
+  ["ashby", /jobs\.ashbyhq\.com\/([a-z0-9_.%-]+)/i],
+  ["smartrecruiters", /(?:jobs|careers)\.smartrecruiters\.com\/([a-z0-9_-]+)/i],
+  ["workable", /apply\.workable\.com\/([a-z0-9_-]+)/i],
+  ["workday", /([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com\/(?:[a-z]{2}-[A-Z]{2}\/)?([A-Za-z0-9_-]+)/],
+];
+
+if (process.argv.includes("--discover")) {
+  const found = [];
+  const check = async (source, ats, slug, how) => {
+    const jobs = await boards[ats](slug);
+    if (!jobs) return false;
+    found.push({ company: source.company, ats, slug, how, jobs: jobs.length, waJobs: jobs.filter((j) => waPattern.test(j.location)).length, sample: jobs.slice(0, 3).map((j) => `${j.title} (${j.location})`) });
+    return true;
+  };
+  for (const source of sources.filter((s) => !s.ats)) {
+    let hit = false;
+    for (const page of [source.careersUrl, source.website, source.website && `${source.website.replace(/\/$/, "")}/careers`].filter(Boolean)) {
+      const html = await getText(page);
+      for (const [ats, pattern] of LINKED) {
+        const m = html?.match(pattern);
+        if (!m) continue;
+        const slug = ats === "workday" ? `${m[1]}/${m[2]}/${m[3]}` : decodeURIComponent(m[1]);
+        if (await check(source, ats, slug, `linked from ${page}`)) hit = true;
+      }
+      if (hit) break;
+    }
+    if (hit) continue;
+    for (const slug of candidates(source)) {
+      for (const ats of ["greenhouse", "lever", "ashby", "workable"]) {
+        const jobs = await boards[ats](slug);
+        if (jobs && jobs.length) found.push({ company: source.company, ats, slug, how: "name guess (check it's the right company)", jobs: jobs.length, waJobs: jobs.filter((j) => waPattern.test(j.location)).length, sample: jobs.slice(0, 3).map((j) => `${j.title} (${j.location})`) });
+      }
+    }
+  }
+  await writeFile(path.join(outDir, "job-discovery.json"), JSON.stringify(found, null, 1) + "\n");
+  console.log(`Discovery: ${found.length} possible boards for ${new Set(found.map((f) => f.company)).size} companies.`);
+  process.exit(0);
+}
+
+// ---- Refresh ------------------------------------------------------------------------
+
+const readJson = async (file, fallback) => { try { return JSON.parse(await readFile(path.join(outDir, file), "utf8")); } catch { return fallback; } };
+const previous = await readJson("jobs.json", null);
+const ledger = await readJson("roles-ledger.json", {});
+
+const companies = [];
+for (const source of sources) {
+  const boardUrl = { greenhouse: `https://job-boards.greenhouse.io/${source.slug}`, lever: `https://jobs.lever.co/${source.slug}`, ashby: `https://jobs.ashbyhq.com/${source.slug}`, smartrecruiters: `https://jobs.smartrecruiters.com/${source.slug}`, workable: `https://apply.workable.com/${source.slug}`, workday: source.slug && `https://${source.slug.split("/")[0]}.${source.slug.split("/")[1]}.myworkdayjobs.com/${source.slug.split("/")[2]}`, amazon: `https://www.amazon.jobs/en/search?base_query=${encodeURIComponent(source.slug || "")}&loc_query=Washington` }[source.ats];
+  const entry = { company: source.company, slug: slugify(source.company), city: source.city || "", waHq: Boolean(source.waHq), careersUrl: source.careersUrl || (source.slug && boardUrl) || source.website || null, ats: source.ats || null, status: "not-tracked", roles: [] };
+  if (source.ats && boards[source.ats] && source.slug) {
+    const jobs = await boards[source.ats](source.slug);
+    if (jobs === null) {
+      console.warn(`Board error: ${source.company} (${source.ats} ${source.slug})`);
+      entry.status = "error";
+      const old = previous?.list?.find?.((c) => c.company === entry.company);
+      if (old) Object.assign(entry, { roles: old.roles, status: "stale" });
+    } else {
+      entry.status = "ok";
+      entry.roles = jobs
+        .map((j) => ({ ...j, remote: Boolean(j.remote) || remotePattern.test(j.location) }))
+        .filter((j) => waPattern.test(j.location) || (source.waHq && j.remote && !j.location))
+        .filter((j) => !/general application|amazing candidate|talent (pool|community|network)|don.t see|future opportunit|interest form|resume drop/i.test(j.title))
+        .map((j) => ({ id: j.url, title: String(j.title).trim(), location: j.location, url: j.url, function: jobFunction(j.title), remote: j.remote, posted: j.posted || null }));
+    }
+  }
+  companies.push(entry);
+}
+
+// Roles that can't be scanned automatically, kept by hand in the sheet.
+if (process.env.JOBS_MANUAL_CSV) {
+  const text = await getText(process.env.JOBS_MANUAL_CSV);
+  if (text) {
+    for (const r of parseCsv(text).filter((x) => x.company && x.title && !/^(closed|skip)/i.test(x.status || ""))) {
+      let entry = companies.find((c) => c.company.toLowerCase() === r.company.toLowerCase());
+      if (!entry) { entry = { company: r.company, slug: slugify(r.company), city: "", waHq: false, careersUrl: null, ats: null, status: "manual", roles: [] }; companies.push(entry); }
+      if (entry.status === "not-tracked") entry.status = "manual";
+      const url = r.url || r.link || entry.careersUrl || "";
+      entry.roles.push({ id: url ? `${url}#${r.title}` : `${r.company}#${r.title}`, title: r.title, location: r.location || r.city || "Washington", url, function: r.function || jobFunction(r.title), remote: /remote/i.test(r.location || ""), posted: /^\d{4}-\d{2}-\d{2}$/.test(r.posted || "") ? r.posted : null, manual: true });
+    }
+  }
+}
+
+// First seen / last seen for every role ever listed (drives "New" tags and the benchmark).
+const openIds = new Set();
+for (const c of companies) {
+  const seen = new Set();
+  c.roles = c.roles.filter((r) => (seen.has(r.id) ? false : seen.add(r.id)));
+  for (const r of c.roles) {
+    openIds.add(r.id);
+    const known = ledger[r.id];
+    if (known) { known.lastSeen = today; delete known.closed; }
+    else ledger[r.id] = { company: c.company, title: r.title, function: r.function, firstSeen: today, lastSeen: today };
+    r.firstSeen = ledger[r.id].firstSeen;
+  }
+  c.roles.sort((a, b) => b.firstSeen.localeCompare(a.firstSeen) || a.title.localeCompare(b.title));
+}
+let closedToday = 0;
+for (const [id, role] of Object.entries(ledger)) {
+  if (!openIds.has(id) && !role.closed) { role.closed = today; closedToday += 1; }
+}
+
+// Logos: saved once per company into logos/ (a logo URL from the sheet wins, then the
+// company website's icon). The page shows a lettered tile when there's no logo.
+const logoDir = path.join(outDir, "logos");
+await mkdir(logoDir, { recursive: true });
+const haveLogos = new Map((await readdir(logoDir)).map((f) => [f.replace(/\.[a-z]+$/, ""), f]));
+for (const c of companies) {
+  const source = sources.find((s) => s.company === c.company) || {};
+  if (!haveLogos.has(c.slug) && (source.logo || source.website)) {
+    let host = "";
+    try { host = new URL(source.website).hostname; } catch {}
+    const tries = [source.logo, host && `https://www.google.com/s2/favicons?domain=${host}&sz=128`].filter(Boolean);
+    for (const url of tries) {
+      try {
+        const response = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15000) });
+        const type = response.headers.get("content-type") || "";
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (!response.ok || !/image\/(png|jpeg|svg|webp|x-icon|vnd.microsoft.icon)/.test(type) || bytes.length < 700) continue; // tiny = generic globe
+        const ext = type.includes("svg") ? "svg" : type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp" : type.includes("icon") ? "ico" : "png";
+        await writeFile(path.join(logoDir, `${c.slug}.${ext}`), bytes);
+        haveLogos.set(c.slug, `${c.slug}.${ext}`);
+        break;
+      } catch {}
+    }
+  }
+  if (haveLogos.has(c.slug)) c.logo = `logos/${haveLogos.get(c.slug)}`;
+}
+
+const total = companies.reduce((sum, c) => sum + c.roles.length, 0);
+const hiring = companies.filter((c) => c.roles.length);
+const firstRun = !previous;
+await writeFile(path.join(outDir, "jobs.json"), JSON.stringify({ updated: today, scope: "Washington State", total, companies: companies.length, hiringCompanies: hiring.length, list: companies }) + "\n");
+await writeFile(path.join(outDir, "roles-ledger.json"), JSON.stringify(ledger) + "\n");
+
+// One point per day: totals by company and by function, plus roles opened and closed.
+const history = (await readJson("history.json", [])).filter((p) => p.date !== today);
+const byFunction = {};
+for (const c of companies) for (const r of c.roles) byFunction[r.function] = (byFunction[r.function] || 0) + 1;
+history.push({
+  date: today, total,
+  opened: firstRun ? null : Object.values(ledger).filter((r) => r.firstSeen === today).length,
+  closed: firstRun ? null : closedToday,
+  byCompany: Object.fromEntries(hiring.map((c) => [c.company, c.roles.length])),
+  byFunction,
+});
+history.sort((a, b) => a.date.localeCompare(b.date));
+await writeFile(path.join(outDir, "history.json"), JSON.stringify(history) + "\n");
+
+// Size check: past ~3 MB the page gets slow on phones and it's time to move to a database.
+let bytes = 0;
+for (const f of ["jobs.json", "history.json"]) bytes += (await stat(path.join(outDir, f))).size;
+const status = { updated: today, bytes, overLimit: bytes > 3_000_000, errors: companies.filter((c) => c.status === "error" || c.status === "stale").map((c) => c.company) };
+await writeFile(path.join(outDir, "status.json"), JSON.stringify(status, null, 1) + "\n");
+
+console.log(`Jobs ${today}: ${total} Washington roles at ${hiring.length} companies. Board errors: ${status.errors.join(", ") || "none"}. Data size ${(bytes / 1e6).toFixed(2)} MB.`);

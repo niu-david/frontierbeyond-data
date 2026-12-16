@@ -1,0 +1,56 @@
+name: Daily jobs scan
+
+# Scans Washington space and hard tech job boards every morning and commits the results
+# to data/. frontierbeyond.com/jobs reads data/jobs.json and data/history.json live,
+# so no website deploy is needed. Public repo: GitHub Actions minutes are free.
+on:
+  schedule:
+    - cron: "23 13 * * *"   # about 5:23 am Pacific
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "refresh, or discover to look for job boards for companies without one"
+        default: refresh
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: daily-jobs
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    env:
+      # Published tabs of the PNW Space Companies (Master) sheet
+      JOBS_COMPANIES_CSV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFvoXwkBn0Xv6BlHg4M-o63_nmxcf1FV78UK1gRNLLhD4FwuBCDJ7iK84HxgSfEVcbwt8ra7DLr5Rd/pub?gid=862243252&single=true&output=csv"
+      DEBUG_BOARDS: "1"
+      JOBS_MANUAL_CSV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFvoXwkBn0Xv6BlHg4M-o63_nmxcf1FV78UK1gRNLLhD4FwuBCDJ7iK84HxgSfEVcbwt8ra7DLr5Rd/pub?gid=675796088&single=true&output=csv"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Discover job boards
+        if: inputs.mode == 'discover'
+        run: node scripts/fetch-jobs.mjs --discover
+      - name: Scan job boards
+        run: node scripts/fetch-jobs.mjs
+      - name: Commit results
+        run: |
+          git config user.name "frontierbeyond-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          git diff --cached --quiet || { git commit -m "Jobs scan $(TZ=America/Los_Angeles date +%Y-%m-%d)"; git push; }
+      - name: Flag when the data is getting too big for files
+        if: hashFiles('data/status.json') != ''
+        run: |
+          if node -e "process.exit(require('./data/status.json').overLimit ? 0 : 1)"; then
+            gh issue list --label size-limit --state open --json number --jq 'length' | grep -q '^0$' && \
+            gh issue create --label size-limit --title "Jobs data is over 3 MB: time to move to a database" \
+              --body "data/jobs.json + data/history.json passed 3 MB. The page will start to slow down on phones. See the plan to move to Supabase." || true
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
