@@ -70,7 +70,7 @@ const remotePattern = /\bremote\b/i;
 
 // Job-function buckets for the filters. First match wins.
 const FUNCTIONS = [
-  ["Software & Data", /software|firmware|embedded|devops|\bdata\b|machine learning|\bml\b|\bai\b|cloud|platform engineer|web|full[- ]?stack|backend|frontend|cyber|security engineer|\bit\b|information technology|network engineer/i],
+  ["Software & Data", /software|firmware|embedded|devops|\bdata\b|machine learning|\bml\b|\bai\b(?!&)|cloud|platform engineer|web|full[- ]?stack|backend|frontend|cyber|security engineer|\bit\b|information technology|network engineer/i],
   ["GNC & Flight", /\bgnc\b|guidance|navigation|flight (dynamics|software|operations)|astrodynamic|mission (operations|design|engineer)|autonomy|controls? engineer|spacecraft operations/i],
   ["Engineering", /engineer|scientist|propulsion|structures|thermal|avionics|\brf\b|antenna|electrical|mechanical|systems|test|design|analyst|physicist|chemist|metallurg|material/i],
   ["Manufacturing & Ops", /technician|machinist|manufactur|assembl|production|quality|inspector|weld|supply chain|procurement|buyer|logistics|facilities|operations|maintenance|planner|warehouse|shipping|composite|fabricat|operator|mechanic|electrician|safety/i],
@@ -152,7 +152,7 @@ if (process.env.JOBS_COMPANIES_CSV) {
     const byName = new Map(sources.map((s) => [s.company.toLowerCase(), s]));
     sources = rows.filter((r) => !/^skip/i.test(r.status || "")).map((r) => {
       const base = byName.get(r.company.toLowerCase()) || {};
-      return { ...base, company: r.company, city: r.city || r.citywa || base.city || "", waHq: /yes|true|hq/i.test(r.wahq || "") || base.waHq || false, ats: (r.ats || base.ats || "").toLowerCase() || null, slug: r.slug || r.boardslug || base.slug || null, careersUrl: r.careersurl || base.careersUrl || null, website: r.website || base.website || null };
+      return { ...base, company: r.company, city: r.city || r.citywa || base.city || "", waHq: /yes|true|hq/i.test(r.wahq || "") || base.waHq || false, ats: (r.ats || base.ats || "").toLowerCase() || null, slug: r.slug || r.boardslug || base.slug || null, careersUrl: r.careersurl || base.careersUrl || null, website: r.website || base.website || null, featured: /^feature/i.test(r.status || ""), episode: r.episode || r.episodeurl || null, logo: r.logo || r.logourl || base.logo || null };
     });
   } else console.warn("Companies sheet unavailable; using data/job-sources.json.");
 }
@@ -222,7 +222,7 @@ const ledger = await readJson("roles-ledger.json", {});
 const companies = [];
 for (const source of sources) {
   const boardUrl = { greenhouse: `https://job-boards.greenhouse.io/${source.slug}`, lever: `https://jobs.lever.co/${source.slug}`, ashby: `https://jobs.ashbyhq.com/${source.slug}`, smartrecruiters: `https://jobs.smartrecruiters.com/${source.slug}`, workable: `https://apply.workable.com/${source.slug}`, workday: source.slug && `https://${source.slug.split("/")[0]}.${source.slug.split("/")[1]}.myworkdayjobs.com/${source.slug.split("/")[2]}`, amazon: `https://www.amazon.jobs/en/search?base_query=${encodeURIComponent(source.slug || "")}&loc_query=Washington` }[source.ats];
-  const entry = { company: source.company, slug: slugify(source.company), city: source.city || "", waHq: Boolean(source.waHq), careersUrl: source.careersUrl || (source.slug && boardUrl) || source.website || null, ats: source.ats || null, status: "not-tracked", roles: [] };
+  const entry = { featured: Boolean(source.featured) || undefined, episode: source.episode || undefined, company: source.company, slug: slugify(source.company), city: source.city || "", waHq: Boolean(source.waHq), careersUrl: source.careersUrl || (source.slug && boardUrl) || source.website || null, ats: source.ats || null, status: "not-tracked", roles: [] };
   if (source.ats && boards[source.ats] && source.slug) {
     const jobs = await boards[source.ats](source.slug);
     if (jobs === null) {
