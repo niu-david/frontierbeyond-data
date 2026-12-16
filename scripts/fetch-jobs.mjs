@@ -154,7 +154,7 @@ if (process.env.JOBS_COMPANIES_CSV) {
     const byName = new Map(sources.map((s) => [s.company.toLowerCase(), s]));
     sources = rows.filter((r) => !/^skip/i.test(r.status || "")).map((r) => {
       const base = byName.get(r.company.toLowerCase()) || {};
-      return { ...base, company: r.company, city: r.city || r.citywa || base.city || "", waHq: /yes|true|hq/i.test(r.wahq || "") || base.waHq || false, ats: (r.ats || base.ats || "").toLowerCase() || null, slug: r.slug || r.boardslug || base.slug || null, careersUrl: r.careersurl || base.careersUrl || null, website: r.website || base.website || null, featured: /^feature/i.test(r.status || ""), episode: r.episode || r.episodeurl || null, logo: r.logo || r.logourl || base.logo || null };
+      return { ...base, company: r.company, city: r.city || r.citywa || base.city || "", waHq: /yes|true|hq/i.test(r.wahq || "") || base.waHq || false, ats: (r.ats || base.ats || "").toLowerCase() || null, slug: r.slug || r.boardslug || base.slug || null, careersUrl: r.careersurl || base.careersUrl || null, website: r.website || base.website || null, featured: /^feature/i.test(r.status || ""), episode: r.episode || r.episodeurl || null, logo: r.logo || r.logourl || base.logo || null, logoBg: /^#[0-9a-f]{6}$/i.test(r.logobackground || r.logobg || "") ? (r.logobackground || r.logobg) : null };
     });
   } else console.warn("Companies sheet unavailable; using data/job-sources.json.");
 }
@@ -357,7 +357,7 @@ for (const c of companies) {
   }
   if (haveFiles.has(c.slug)) c.logo = `logos/${haveFiles.get(c.slug)}`;
   if (meta[c.slug]?.color) c.color = meta[c.slug].color;
-  if (meta[c.slug]?.bg) c.logoBg = meta[c.slug].bg;
+  if (source.logoBg || meta[c.slug]?.bg) c.logoBg = source.logoBg || meta[c.slug].bg;
 }
 await writeFile(metaPath, JSON.stringify(meta, null, 1) + "\n");
 
