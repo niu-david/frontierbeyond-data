@@ -332,7 +332,7 @@ async function brandColor(bytes) {
 for (const c of companies) {
   const source = sources.find((s) => s.company === c.company) || {};
   const m = meta[c.slug] || {};
-  const stale = !m.fetched || daysBetween(m.fetched, today) > 60 || /og-image|hero|banner/i.test(m.src || "");
+  const stale = !m.fetched || daysBetween(m.fetched, today) > 60 || /og-image|hero|banner|share\.(jpg|png)/i.test(m.src || "");
   const sheetChanged = source.logo && source.logo !== m.src;
   if ((sheetChanged || stale || !haveFiles.has(c.slug)) && (source.logo || source.website)) {
     let host = "";
