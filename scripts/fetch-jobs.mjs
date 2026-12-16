@@ -301,9 +301,8 @@ async function siteIcons(website) {
     const size = Number(tag.match(/sizes=["'](\d+)/i)?.[1] || (/apple-touch/i.test(tag) ? 180 : 32));
     if (href) found.push([size, new URL(href, website).href]);
   }
-  const og = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i)?.[1];
-  const sorted = found.filter(([s]) => s >= 64).sort((x, y) => y[0] - x[0]).map(([, u]) => u);
-  return og ? [...sorted, new URL(og, website).href] : sorted;
+  // (og:image is skipped: it's usually a photo or banner, not the logo.)
+  return found.filter(([s]) => s >= 64).sort((x, y) => y[0] - x[0]).map(([, u]) => u);
 }
 
 // Most common saturated color in the logo (ignores white, black and grays).
@@ -333,7 +332,7 @@ async function brandColor(bytes) {
 for (const c of companies) {
   const source = sources.find((s) => s.company === c.company) || {};
   const m = meta[c.slug] || {};
-  const stale = !m.fetched || daysBetween(m.fetched, today) > 60;
+  const stale = !m.fetched || daysBetween(m.fetched, today) > 60 || /og-image|hero|banner/i.test(m.src || "");
   const sheetChanged = source.logo && source.logo !== m.src;
   if ((sheetChanged || stale || !haveFiles.has(c.slug)) && (source.logo || source.website)) {
     let host = "";
