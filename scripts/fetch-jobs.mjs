@@ -343,9 +343,14 @@ for (const c of companies) {
       try {
         const response = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15000) });
         const type = response.headers.get("content-type") || "";
-        const bytes = Buffer.from(await response.arrayBuffer());
-        if (!response.ok || !/image\/(png|jpeg|svg|webp|x-icon|vnd.microsoft.icon)/.test(type) || bytes.length < 700) continue; // tiny = generic globe
-        const ext = type.includes("svg") ? "svg" : type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp" : type.includes("icon") ? "ico" : "png";
+        let bytes = Buffer.from(await response.arrayBuffer());
+        const fromGoogle = url.includes("google.com/s2/favicons");
+        if (!response.ok || !/image\/(png|jpeg|svg|webp|x-icon|vnd.microsoft.icon)/.test(type) || bytes.length < 120 || (fromGoogle && bytes.length < 700)) continue; // tiny Google icon = generic globe
+        let ext = type.includes("svg") ? "svg" : type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp" : type.includes("icon") ? "ico" : "png";
+        // Trim empty margins around raster logos so they fill the square.
+        if (sharp && ext !== "svg" && ext !== "ico") {
+          try { bytes = await sharp(bytes).trim({ threshold: 12 }).png().toBuffer(); ext = "png"; } catch {}
+        }
         const old = haveFiles.get(c.slug);
         if (old && old !== `${c.slug}.${ext}`) await rm(path.join(logoDir, old), { force: true });
         await writeFile(path.join(logoDir, `${c.slug}.${ext}`), bytes);
