@@ -10,7 +10,7 @@
 //
 // Runs on GitHub Actions (free). The output is a public data file the /jobs/ page reads
 // live, so a refresh never needs a Netlify deploy.
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -77,6 +77,8 @@ const FUNCTIONS = [
   ["Business", /sales|business development|marketing|finance|account|legal|counsel|recruit|people|talent|\bhr\b|human resources|program manager|project manager|product manager|executive|director|chief|office|communications|contracts|admin|assistant|coordinator|strategy|government relations|policy/i],
 ];
 export const jobFunction = (title) => FUNCTIONS.find(([, pattern]) => pattern.test(title))?.[0] || "Other";
+
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
 // ---- Job boards ---------------------------------------------------------------------
 // Each returns [{ title, location, url, posted, remote }] or null if the board can't be read.
@@ -275,17 +277,68 @@ for (const [id, role] of Object.entries(ledger)) {
   if (!openIds.has(id) && !role.closed) { role.closed = today; closedToday += 1; }
 }
 
-// Logos: saved once per company into logos/ (a logo URL from the sheet wins, then the
-// company website's icon). The page shows a lettered tile when there's no logo.
+// Logos: kept in logos/ with logos/meta.json recording where each came from and its brand
+// color. Order: Logo URL from the sheet, then the site's own icons (apple-touch-icon, large
+// icons, og:image), then Google's favicon service. Re-fetched when the sheet's URL changes,
+// and refreshed every 60 days. The page shows a lettered tile when there's no logo.
 const logoDir = path.join(outDir, "logos");
 await mkdir(logoDir, { recursive: true });
-const haveLogos = new Map((await readdir(logoDir)).map((f) => [f.replace(/\.[a-z]+$/, ""), f]));
+let sharp = null;
+try { sharp = (await import("sharp")).default; } catch { console.warn("sharp not installed; logo colors skipped."); }
+const metaPath = path.join(logoDir, "meta.json");
+let meta = {};
+try { meta = JSON.parse(await readFile(metaPath, "utf8")); } catch {}
+const haveFiles = new Map((await readdir(logoDir)).filter((f) => f !== "meta.json").map((f) => [f.replace(/\.[a-z]+$/, ""), f]));
+
+async function siteIcons(website) {
+  const html = await getText(website);
+  if (!html) return [];
+  const found = [];
+  for (const m of html.matchAll(/<link[^>]+>/gi)) {
+    const tag = m[0];
+    if (!/rel=["'][^"']*(apple-touch-icon|icon)[^"']*["']/i.test(tag)) continue;
+    const href = tag.match(/href=["']([^"']+)["']/i)?.[1];
+    const size = Number(tag.match(/sizes=["'](\d+)/i)?.[1] || (/apple-touch/i.test(tag) ? 180 : 32));
+    if (href) found.push([size, new URL(href, website).href]);
+  }
+  const og = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i)?.[1];
+  const sorted = found.filter(([s]) => s >= 64).sort((x, y) => y[0] - x[0]).map(([, u]) => u);
+  return og ? [...sorted, new URL(og, website).href] : sorted;
+}
+
+// Most common saturated color in the logo (ignores white, black and grays).
+async function brandColor(bytes) {
+  if (!sharp) return null;
+  try {
+    const { data, info } = await sharp(bytes, { density: 72 }).resize(48, 48, { fit: "inside" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const buckets = new Map();
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+      if (a < 128) continue;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const sat = max ? (max - min) / max : 0;
+      if (sat < 0.35 || max < 50 || (max > 240 && sat < 0.5)) continue;
+      const key = `${r >> 4},${g >> 4},${b >> 4}`;
+      const e = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0 };
+      e.n += 1; e.r += r; e.g += g; e.b += b;
+      buckets.set(key, e);
+    }
+    const best = [...buckets.values()].sort((x, y) => y.n - x.n)[0];
+    if (!best || best.n < (info.width * info.height) * 0.02) return null;
+    const hex = (v) => Math.round(v / best.n).toString(16).padStart(2, "0");
+    return `#${hex(best.r)}${hex(best.g)}${hex(best.b)}`;
+  } catch { return null; }
+}
+
 for (const c of companies) {
   const source = sources.find((s) => s.company === c.company) || {};
-  if (!haveLogos.has(c.slug) && (source.logo || source.website)) {
+  const m = meta[c.slug] || {};
+  const stale = !m.fetched || daysBetween(m.fetched, today) > 60;
+  const sheetChanged = source.logo && source.logo !== m.src;
+  if ((sheetChanged || stale || !haveFiles.has(c.slug)) && (source.logo || source.website)) {
     let host = "";
     try { host = new URL(source.website).hostname; } catch {}
-    const tries = [source.logo, host && `https://www.google.com/s2/favicons?domain=${host}&sz=128`].filter(Boolean);
+    const tries = [source.logo, ...(source.website ? await siteIcons(source.website) : []), host && `https://www.google.com/s2/favicons?domain=${host}&sz=128`].filter(Boolean);
     for (const url of tries) {
       try {
         const response = await fetch(url, { headers: UA, signal: AbortSignal.timeout(15000) });
@@ -293,14 +346,19 @@ for (const c of companies) {
         const bytes = Buffer.from(await response.arrayBuffer());
         if (!response.ok || !/image\/(png|jpeg|svg|webp|x-icon|vnd.microsoft.icon)/.test(type) || bytes.length < 700) continue; // tiny = generic globe
         const ext = type.includes("svg") ? "svg" : type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp" : type.includes("icon") ? "ico" : "png";
+        const old = haveFiles.get(c.slug);
+        if (old && old !== `${c.slug}.${ext}`) await rm(path.join(logoDir, old), { force: true });
         await writeFile(path.join(logoDir, `${c.slug}.${ext}`), bytes);
-        haveLogos.set(c.slug, `${c.slug}.${ext}`);
+        haveFiles.set(c.slug, `${c.slug}.${ext}`);
+        meta[c.slug] = { src: url, fetched: today, color: ext === "ico" ? null : await brandColor(bytes) };
         break;
       } catch {}
     }
   }
-  if (haveLogos.has(c.slug)) c.logo = `logos/${haveLogos.get(c.slug)}`;
+  if (haveFiles.has(c.slug)) c.logo = `logos/${haveFiles.get(c.slug)}`;
+  if (meta[c.slug]?.color) c.color = meta[c.slug].color;
 }
+await writeFile(metaPath, JSON.stringify(meta, null, 1) + "\n");
 
 const total = companies.reduce((sum, c) => sum + c.roles.length, 0);
 const hiring = companies.filter((c) => c.roles.length);
