@@ -1,8 +1,8 @@
 {
  "agile-space-industries": {
-  "src": "https://www.google.com/s2/favicons?domain=agilespaceindustries.com&sz=128",
+  "src": "https://images.squarespace-cdn.com/content/v1/634ee7b32099c80fdfcc8cac/12ae387e-d5c7-453e-a7d4-a4ed01ee525f/favicon.ico?format=500w",
   "fetched": "2026-12-15",
-  "color": null
+  "color": "#f9622b"
  },
  "amazon-leo": {
   "src": "https://www.aboutamazon.com/_next/static/media/apple-touch-icon.706b1b87.png",
@@ -25,9 +25,9 @@
   "color": null
  },
  "beyonders": {
-  "src": "http://static1.squarespace.com/static/66aac6efc9dfe4274187848a/t/6b06876b6686a27885834e79/1795589995185/beyonders-header-lockup-transparent.png?format=1500w",
+  "src": "https://images.squarespace-cdn.com/content/v1/66aac6efc9dfe4274187848a/d880f354-969f-4ddd-aff9-a40a56247fc8/Beyonders+Logo.png",
   "fetched": "2026-12-15",
-  "color": "#ef752d"
+  "color": null
  },
  "blacksky": {
   "src": "https://blacksky.com/wp-content/uploads/2025/01/cropped-blacksky-favicon-1-192x192.png",
@@ -45,9 +45,9 @@
   "color": null
  },
  "cowboy-space": {
-  "src": "https://framerusercontent.com/images/0329Z2COjkiHgcW28b3reMPgXg.png",
+  "src": "https://framerusercontent.com/images/sWnMj5M5KoHlX2ldG4opPYLWE4.png",
   "fetched": "2026-12-15",
-  "color": "#1a3739"
+  "color": null
  },
  "eclipse-space": {
   "src": "https://cdn.prod.website-files.com/6a4526c0f9942cb399aed7d3/6a60967142beb3b43bdce9b5_6a3bf879324ea9d760bedf0b_webclip.png",
@@ -70,14 +70,14 @@
   "color": null
  },
  "gravitylab": {
-  "src": "http://static1.squarespace.com/static/635bdda6c6e74d1d59ff699d/t/63610103c5711c7b5c134e13/1667301635180/gravityLab-logo-white-header1.png?format=1500w",
+  "src": "https://images.squarespace-cdn.com/content/v1/635bdda6c6e74d1d59ff699d/43f1bad3-b528-437b-9cfc-bdcb152c3652/gravityLab-logo-footer.png",
   "fetched": "2026-12-15",
-  "color": null
+  "color": "#00ace4"
  },
  "hubble-network": {
-  "src": "https://framerusercontent.com/images/eIVYon3MRXTyNwmc6PyRIABHdg.jpg",
+  "src": "https://framerusercontent.com/images/CN9WGgmRoQSM3WtTgq1oFf9k0.svg",
   "fetched": "2026-12-15",
-  "color": "#040737"
+  "color": "#5761ff"
  },
  "hybird-space-systems": {
   "src": "https://hybirdspace.com/wp-content/uploads/2025/10/cropped-cropped-68a1eb6d223f7db62efdf754_hybrid_space_logo-3-192x192.webp",
@@ -110,9 +110,9 @@
   "color": null
  },
  "kapta-space": {
-  "src": "https://framerusercontent.com/assets/wU9IlNTBsIzDPIpzLrlnM2n4.jpg",
+  "src": "https://framerusercontent.com/images/2ux3QoU2vW21QBp0Mf2OWClho.png",
   "fetched": "2026-12-15",
-  "color": null
+  "color": "#f75524"
  },
  "karman-space-defense-systima": {
   "src": "https://karman-sd.com/wp-content/uploads/2024/03/cropped-KarmanLogo-Favicon-whitebackground-192x192.jpg",
@@ -150,7 +150,7 @@
   "color": null
  },
  "orbital-robotics": {
-  "src": "https://www.orbital-robots.com/logo_white.png",
+  "src": "https://www.orbital-robots.com/favicon.png",
   "fetched": "2026-12-15",
   "color": null
  },
@@ -160,7 +160,7 @@
   "color": "#000077"
  },
  "planet-enterprises": {
-  "src": "https://static.wixstatic.com/media/f9bde1_5e170c196a2e433ca3e0f753301dac68%7Emv2.jpg/v1/fill/w_192%2Ch_192%2Clg_1%2Cusm_0.66_1.00_0.01/f9bde1_5e170c196a2e433ca3e0f753301dac68%7Emv2.jpg",
+  "src": "https://static.wixstatic.com/media/f9bde1_6893e56f272741ccae1fc2d1cf17f786~mv2.png",
   "fetched": "2026-12-15",
   "color": null
  },
@@ -200,14 +200,14 @@
   "color": "#ff9325"
  },
  "rocket-propulsion-systems": {
-  "src": "https://rocketpropulsion.systems/wp-content/uploads/2024/09/Logo-Type-Horizontal1.png",
+  "src": "https://rocketpropulsion.systems/wp-content/uploads/2023/06/Logo-Horizontal.png",
   "fetched": "2026-12-15",
   "color": null
  },
  "rocketdyne-l3harris": {
-  "src": "https://www.google.com/s2/favicons?domain=www.rocketdyne.com&sz=128",
+  "src": "https://www.rocketdyne.com/favicon.png",
   "fetched": "2026-12-15",
-  "color": "#ebb73b"
+  "color": "#ecb83b"
  },
  "sienna-technologies": {
   "src": "https://siennatech.com/wp-content/uploads/2017/05/cropped-Sienna-boxed-logo-512x512-192x192.jpg",
@@ -220,17 +220,17 @@
   "color": null
  },
  "spacelaunch": {
-  "src": "http://static1.squarespace.com/static/6786f07a8d0ca23aa867e512/t/687987e205e8307bc6a7bc8c/1752795106847/Slide3.PNG?format=1500w",
+  "src": "https://images.squarespace-cdn.com/content/v1/6786f07a8d0ca23aa867e512/1b8035b5-7e68-4eab-bee3-71d5d523bcf2/favicon.ico",
   "fetched": "2026-12-15",
   "color": null
  },
  "spacerig": {
-  "src": "https://static.parastorage.com/client/pfavico.ico",
+  "src": "https://static.wixstatic.com/media/1d0a80_da1466eeadfc49b49d0f29f9315e528f~mv2.png",
   "fetched": "2026-12-15",
   "color": null
  },
  "spacex-starlink": {
-  "src": "https://www.spacex.com/assets/images/share.jpg",
+  "src": "https://www.spacex.com/assets/favicon-spacex.ico",
   "fetched": "2026-12-15",
   "color": null
  },
@@ -292,13 +292,33 @@
   "color": "#1bd6e9"
  },
  "xanfab": {
-  "src": "https://static.wixstatic.com/media/e19b22_f5425c4549b145e4ad83379a5fb173b0%7Emv2.jpg/v1/fill/w_192%2Ch_192%2Clg_1%2Cusm_0.66_1.00_0.01/e19b22_f5425c4549b145e4ad83379a5fb173b0%7Emv2.jpg",
+  "src": "https://static.wixstatic.com/media/e19b22_71c747ac9c4f48239842449c1c5c3b23~mv2.png",
   "fetched": "2026-12-15",
-  "color": null
+  "color": "#e95a28"
  },
  "zeno-power": {
   "src": "https://cdn.prod.website-files.com/68669d088fcda5dec1529d6b/69c579a1e755ff74af033bce_ZP_Dash-256x256.png",
   "fetched": "2026-12-15",
   "color": "#132c36"
+ },
+ "boeing": {
+  "src": "https://www.boeing.com/content/dam/boeing/v2/common/boeing-logo-blue.png",
+  "fetched": "2026-12-15",
+  "color": "#0034a4"
+ },
+ "space-exploration-engineering": {
+  "src": "https://www.see.com/img/see-blue.svg",
+  "fetched": "2026-12-15",
+  "color": "#0072eb"
+ },
+ "starfish-space": {
+  "src": "https://www.starfishspace.com/wp-content/themes/starfish-space-theme/assets/images/logo-color.svg",
+  "fetched": "2026-12-15",
+  "color": null
+ },
+ "xplore": {
+  "src": "https://www.xplore.com/assets/logo-black.png",
+  "fetched": "2026-12-15",
+  "color": null
  }
 }
