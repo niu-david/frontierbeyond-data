@@ -1,6 +1,6 @@
 {
  "agile-space-industries": {
-  "src": "http://static1.squarespace.com/static/634ee7b32099c80fdfcc8cac/t/6a0216af1f6e2a3af270b245/1716402619628/YouTubeBanner.png?format=1500w",
+  "src": "https://www.google.com/s2/favicons?domain=agilespaceindustries.com&sz=128",
   "fetched": "2026-12-15",
   "color": null
  },
@@ -135,9 +135,9 @@
   "color": "#ce2e20"
  },
  "m42-space-engineering": {
-  "src": "https://m42space.com/assets/img/hero2.jpg",
+  "src": "https://www.google.com/s2/favicons?domain=m42space.com&sz=128",
   "fetched": "2026-12-15",
-  "color": "#372437"
+  "color": null
  },
  "new-frontier-aerospace": {
   "src": "https://static.wixstatic.com/media/df1015_d6cf957790a6416a95cb9be8ee25a8cf%7Emv2.png/v1/fill/w_192%2Ch_192%2Clg_1%2Cusm_0.66_1.00_0.01/df1015_d6cf957790a6416a95cb9be8ee25a8cf%7Emv2.png",
@@ -185,7 +185,7 @@
   "color": null
  },
  "radian-aerospace": {
-  "src": "https://www.radianaerospace.com/og-image.jpg",
+  "src": "https://www.google.com/s2/favicons?domain=radianaerospace.com&sz=128",
   "fetched": "2026-12-15",
   "color": null
  },
