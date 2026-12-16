@@ -280,9 +280,11 @@
   "color": "#b9d637"
  },
  "wave-motion-launch": {
-  "src": "https://images.squarespace-cdn.com/content/v1/5ea4f910a6b8f22dbf0bdfae/959d443e-bbe5-464e-b111-78a596c5cf3a/WM+logo.png?format=500w",
+  "src": "uploaded by David (Dec 2026)",
   "fetched": "2026-12-15",
-  "color": null
+  "color": "#6818b8",
+  "bg": "#000000",
+  "locked": true
  },
  "wibotic": {
   "src": "https://www.wibotic.com/wp-content/uploads/2021/05/wibotic_favicon.svg",

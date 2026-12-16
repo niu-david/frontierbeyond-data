@@ -334,7 +334,8 @@ for (const c of companies) {
   const m = meta[c.slug] || {};
   const stale = !m.fetched || daysBetween(m.fetched, today) > 60 || /og-image|hero|banner|share\.(jpg|png)/i.test(m.src || "");
   const sheetChanged = source.logo && source.logo !== m.src;
-  if ((sheetChanged || stale || !haveFiles.has(c.slug)) && (source.logo || source.website)) {
+  // locked: a logo supplied by hand (logos/meta.json) is never replaced automatically.
+  if (!m.locked && (sheetChanged || stale || !haveFiles.has(c.slug)) && (source.logo || source.website)) {
     let host = "";
     try { host = new URL(source.website).hostname; } catch {}
     const tries = [source.logo, ...(source.website ? await siteIcons(source.website) : []), host && `https://www.google.com/s2/favicons?domain=${host}&sz=128`].filter(Boolean);
@@ -356,6 +357,7 @@ for (const c of companies) {
   }
   if (haveFiles.has(c.slug)) c.logo = `logos/${haveFiles.get(c.slug)}`;
   if (meta[c.slug]?.color) c.color = meta[c.slug].color;
+  if (meta[c.slug]?.bg) c.logoBg = meta[c.slug].bg;
 }
 await writeFile(metaPath, JSON.stringify(meta, null, 1) + "\n");
 
