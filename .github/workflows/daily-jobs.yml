@@ -32,6 +32,9 @@ jobs:
       JOBS_COMPANIES_CSV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFvoXwkBn0Xv6BlHg4M-o63_nmxcf1FV78UK1gRNLLhD4FwuBCDJ7iK84HxgSfEVcbwt8ra7DLr5Rd/pub?gid=893154918&single=true&output=csv"
       FORCE_WRITE: ${{ inputs.force == 'true' && '1' || '' }}
       DEBUG_BOARDS: "1"
+      # Company directory and resources (frontierbeyond.com/companies and /resources)
+      DIRECTORY_CSV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFvoXwkBn0Xv6BlHg4M-o63_nmxcf1FV78UK1gRNLLhD4FwuBCDJ7iK84HxgSfEVcbwt8ra7DLr5Rd/pub?gid=661512151&single=true&output=csv"
+      RESOURCES_CSV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFvoXwkBn0Xv6BlHg4M-o63_nmxcf1FV78UK1gRNLLhD4FwuBCDJ7iK84HxgSfEVcbwt8ra7DLr5Rd/pub?gid=1598000904&single=true&output=csv"
       JOBS_MANUAL_CSV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFvoXwkBn0Xv6BlHg4M-o63_nmxcf1FV78UK1gRNLLhD4FwuBCDJ7iK84HxgSfEVcbwt8ra7DLr5Rd/pub?gid=675796088&single=true&output=csv"
     steps:
       - uses: actions/checkout@v4
@@ -45,12 +48,17 @@ jobs:
         run: node scripts/fetch-jobs.mjs --discover
       - name: Scan job boards
         run: node scripts/fetch-jobs.mjs
+      # Runs even if the jobs scan failed, so the directory and resources don't depend on it.
+      - name: Build company directory and resources
+        if: ${{ !cancelled() }}
+        run: node scripts/fetch-directory.mjs
       - name: Commit results
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "frontierbeyond-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
-          git diff --cached --quiet || { git commit -m "Jobs scan $(TZ=America/Los_Angeles date +%Y-%m-%d)"; git push; }
+          git diff --cached --quiet || { git commit -m "Data scan $(TZ=America/Los_Angeles date +%Y-%m-%d)"; git push; }
       - name: Flag when the data is getting too big for files
         if: hashFiles('data/status.json') != ''
         run: |
@@ -63,13 +71,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       # Runs last. If a guard kept yesterday's files, open one issue and fail the run so it's noticed.
       - name: Flag when a guard kept yesterday's data
+        if: ${{ !cancelled() }}
         run: |
           reason=$(node -e "process.stdout.write((require('./data/status.json').guard || []).join('; '))")
           if [ -n "$reason" ]; then
             gh label create data-guard --color B60205 --description "Daily scan kept yesterday's data" --force || true
             gh issue list --label data-guard --state open --json number --jq 'length' | grep -q '^0$' && \
-            gh issue create --label data-guard --title "Jobs scan kept yesterday's data" \
-              --body "Today's scan was not published because: ${reason}. The Jobs page still shows the last good data. Check the Jobs Feed tab is published and the Sheet looks right, then re-run. If the drop is real, re-run by hand with force = true." || true
+            gh issue create --label data-guard --title "Daily scan kept yesterday's data" \
+              --body "Today's scan was not published because: ${reason}. The affected page still shows the last good data. Check the feed tab named in the reason is published and the Sheet looks right, then re-run. If the drop is real, re-run by hand with force = true." || true
             echo "::error::Guard kept yesterday's data: ${reason}"
             exit 1
           fi
