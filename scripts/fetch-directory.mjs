@@ -147,6 +147,9 @@ const resources = await writeFeed({
     city: r.city || null,
     state: r.state || null,
     url: isUrl(r.url),
+    // Optional "featured" column (yes/true/1): an editorial pick, shown with a Featured label.
+    // Never paid. Missing column = nothing featured.
+    featured: /^(y|yes|true|1|featured)$/i.test(r.featured || "") || undefined,
     lastVerified: /^\d{4}-\d{2}-\d{2}$/.test(r.last_verified) ? r.last_verified : null,
   })),
 });
