@@ -11,6 +11,9 @@ on:
       mode:
         description: "refresh, or discover to look for job boards for companies without one"
         default: refresh
+      force:
+        description: "true to accept a big drop the guard blocked (only after checking it's real)"
+        default: "false"
 
 permissions:
   contents: write
@@ -24,8 +27,10 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     env:
-      # Published tabs of the PNW Space Companies (Master) sheet
-      JOBS_COMPANIES_CSV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFvoXwkBn0Xv6BlHg4M-o63_nmxcf1FV78UK1gRNLLhD4FwuBCDJ7iK84HxgSfEVcbwt8ra7DLr5Rd/pub?gid=862243252&single=true&output=csv"
+      # Published tabs of the PNW Space Companies (Master) sheet.
+      # Companies come from "Jobs Feed" (public columns only, no Notes), not "Jobs Companies".
+      JOBS_COMPANIES_CSV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFvoXwkBn0Xv6BlHg4M-o63_nmxcf1FV78UK1gRNLLhD4FwuBCDJ7iK84HxgSfEVcbwt8ra7DLr5Rd/pub?gid=893154918&single=true&output=csv"
+      FORCE_WRITE: ${{ inputs.force == 'true' && '1' || '' }}
       DEBUG_BOARDS: "1"
       JOBS_MANUAL_CSV: "https://docs.google.com/spreadsheets/d/e/2PACX-1vRFvoXwkBn0Xv6BlHg4M-o63_nmxcf1FV78UK1gRNLLhD4FwuBCDJ7iK84HxgSfEVcbwt8ra7DLr5Rd/pub?gid=675796088&single=true&output=csv"
     steps:
@@ -53,6 +58,20 @@ jobs:
             gh issue list --label size-limit --state open --json number --jq 'length' | grep -q '^0$' && \
             gh issue create --label size-limit --title "Jobs data is over 3 MB: time to move to a database" \
               --body "data/jobs.json + data/history.json passed 3 MB. The page will start to slow down on phones. See the plan to move to Supabase." || true
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Runs last. If a guard kept yesterday's files, open one issue and fail the run so it's noticed.
+      - name: Flag when a guard kept yesterday's data
+        run: |
+          reason=$(node -e "process.stdout.write((require('./data/status.json').guard || []).join('; '))")
+          if [ -n "$reason" ]; then
+            gh label create data-guard --color B60205 --description "Daily scan kept yesterday's data" --force || true
+            gh issue list --label data-guard --state open --json number --jq 'length' | grep -q '^0$' && \
+            gh issue create --label data-guard --title "Jobs scan kept yesterday's data" \
+              --body "Today's scan was not published because: ${reason}. The Jobs page still shows the last good data. Check the Jobs Feed tab is published and the Sheet looks right, then re-run. If the drop is real, re-run by hand with force = true." || true
+            echo "::error::Guard kept yesterday's data: ${reason}"
+            exit 1
           fi
         env:
           GH_TOKEN: ${{ github.token }}

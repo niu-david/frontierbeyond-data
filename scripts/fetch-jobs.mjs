@@ -147,16 +147,20 @@ const boards = {
 
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 let sources = JSON.parse(await readFile(path.join(root, "data", "job-sources.json"), "utf8"));
+// Problems that mean today's scan shouldn't replace yesterday's files (see "Guards" below).
+const guard = [];
 if (process.env.JOBS_COMPANIES_CSV) {
   const text = await getText(process.env.JOBS_COMPANIES_CSV);
-  if (text) {
-    const rows = parseCsv(text).filter((r) => r.company);
+  // An unpublished or broken tab can come back as an HTML page with no Company column.
+  const rows = text ? parseCsv(text).filter((r) => r.company) : [];
+  if (!rows.length) guard.push("companies sheet unavailable or empty (is the Jobs Feed tab still published?)");
+  if (rows.length) {
     const byName = new Map(sources.map((s) => [s.company.toLowerCase(), s]));
     sources = rows.filter((r) => !/^skip/i.test(r.status || "")).map((r) => {
       const base = byName.get(r.company.toLowerCase()) || {};
       return { ...base, company: r.company, city: r.city || r.citywa || base.city || "", waHq: /yes|true|hq/i.test(r.wahq || "") || base.waHq || false, ats: (r.ats || base.ats || "").toLowerCase() || null, slug: r.slug || r.boardslug || base.slug || null, careersUrl: r.careersurl || base.careersUrl || null, website: r.website || base.website || null, featured: /^feature/i.test(r.status || ""), episode: r.episode || r.episodeurl || null, logo: r.logo || r.logourl || base.logo || null, logoBg: /^#[0-9a-f]{6}$/i.test(r.logobackground || r.logobg || "") ? (r.logobackground || r.logobg) : null };
     });
-  } else console.warn("Companies sheet unavailable; using data/job-sources.json.");
+  } else console.warn("Companies sheet unavailable; using data/job-sources.json for logos only.");
 }
 
 // ---- Discovery ----------------------------------------------------------------------
@@ -369,27 +373,57 @@ await writeFile(metaPath, JSON.stringify(meta, null, 1) + "\n");
 const total = companies.reduce((sum, c) => sum + c.roles.length, 0);
 const hiring = companies.filter((c) => c.roles.length);
 const firstRun = !previous;
-await writeFile(path.join(outDir, "jobs.json"), JSON.stringify({ updated: today, scope: "Washington State", total, companies: companies.length, hiringCompanies: hiring.length, list: companies }) + "\n");
-await writeFile(path.join(outDir, "roles-ledger.json"), JSON.stringify(ledger) + "\n");
+const generatedAt = new Date().toISOString();
 
-// One point per day: totals by company and by function, plus roles opened and closed.
-const history = (await readJson("history.json", [])).filter((p) => p.date !== today);
-const byFunction = {};
-for (const c of companies) for (const r of c.roles) byFunction[r.function] = (byFunction[r.function] || 0) + 1;
-history.push({
-  date: today, total,
-  opened: firstRun ? null : Object.values(ledger).filter((r) => r.firstSeen === today).length,
-  closed: firstRun ? null : closedToday,
-  byCompany: Object.fromEntries(hiring.map((c) => [c.company, c.roles.length])),
-  byFunction,
-});
-history.sort((a, b) => a.date.localeCompare(b.date));
-await writeFile(path.join(outDir, "history.json"), JSON.stringify(history) + "\n");
+// ---- Guards -------------------------------------------------------------------------
+// A bad run (sheet unpublished, a parsing bug, a mass board outage) must never wipe the
+// public files. If the company list or the role count falls by more than half, or the sheet
+// can't be read, the jobs files (jobs.json, roles-ledger.json, history.json) keep yesterday's
+// version and status.json records why; the workflow then opens an issue and fails the run.
+// These three move together: writing the ledger alone would mark every missing role closed.
+// Other data files (companies.json, resources.json) get their own check when they're added.
+// To accept a real drop, run the workflow by hand with force set to true.
+const force = process.env.FORCE_WRITE === "1";
+const previousCompanies = previous?.list?.length || 0;
+const previousTotal = previous?.total || 0;
+if (!companies.length) guard.push("no companies in today's scan");
+else if (previousCompanies && companies.length < previousCompanies * 0.5) guard.push(`companies fell from ${previousCompanies} to ${companies.length}`);
+if (previousTotal >= 20 && total < previousTotal * 0.5) guard.push(`roles fell from ${previousTotal} to ${total}`);
+const keepOld = guard.length > 0 && !force;
+
+if (!keepOld) {
+  await writeFile(path.join(outDir, "jobs.json"), JSON.stringify({ updated: today, generatedAt, scope: "Washington State", total, companies: companies.length, hiringCompanies: hiring.length, list: companies }) + "\n");
+  await writeFile(path.join(outDir, "roles-ledger.json"), JSON.stringify(ledger) + "\n");
+
+  // One point per day: totals by company and by function, plus roles opened and closed.
+  const history = (await readJson("history.json", [])).filter((p) => p.date !== today);
+  const byFunction = {};
+  for (const c of companies) for (const r of c.roles) byFunction[r.function] = (byFunction[r.function] || 0) + 1;
+  history.push({
+    date: today, total,
+    opened: firstRun ? null : Object.values(ledger).filter((r) => r.firstSeen === today).length,
+    closed: firstRun ? null : closedToday,
+    byCompany: Object.fromEntries(hiring.map((c) => [c.company, c.roles.length])),
+    byFunction,
+  });
+  history.sort((a, b) => a.date.localeCompare(b.date));
+  await writeFile(path.join(outDir, "history.json"), JSON.stringify(history) + "\n");
+}
 
 // Size check: past ~3 MB the page gets slow on phones and it's time to move to a database.
+// status.json is written on every run (generatedAt changes), so every run makes a commit and a
+// missing day in the git history means the run itself failed.
 let bytes = 0;
-for (const f of ["jobs.json", "history.json"]) bytes += (await stat(path.join(outDir, f))).size;
-const status = { updated: today, bytes, overLimit: bytes > 3_000_000, errors: companies.filter((c) => c.status === "error" || c.status === "stale").map((c) => c.company) };
+for (const f of ["jobs.json", "history.json"]) bytes += await stat(path.join(outDir, f)).then((s) => s.size, () => 0);
+const status = {
+  updated: keepOld ? previous?.updated || null : today,
+  generatedAt,
+  bytes, overLimit: bytes > 3_000_000,
+  errors: companies.filter((c) => c.status === "error" || c.status === "stale").map((c) => c.company),
+  guard: keepOld ? guard : [],
+  forced: force && guard.length ? guard : undefined,
+};
 await writeFile(path.join(outDir, "status.json"), JSON.stringify(status, null, 1) + "\n");
 
-console.log(`Jobs ${today}: ${total} Washington roles at ${hiring.length} companies. Board errors: ${status.errors.join(", ") || "none"}. Data size ${(bytes / 1e6).toFixed(2)} MB.`);
+if (keepOld) console.warn(`GUARD: kept yesterday's jobs files. ${guard.join("; ")}.`);
+else console.log(`Jobs ${today}: ${total} Washington roles at ${hiring.length} companies. Board errors: ${status.errors.join(", ") || "none"}. Data size ${(bytes / 1e6).toFixed(2)} MB.${force && guard.length ? ` Forced past: ${guard.join("; ")}.` : ""}`);

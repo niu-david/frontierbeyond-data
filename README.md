@@ -10,6 +10,11 @@ from public company job boards. Powers [frontierbeyond.com/jobs](https://frontie
 - `data/job-sources.json`: fallback company list (the live list is a Google Sheet tab)
 
 The scan (`scripts/fetch-jobs.mjs`) runs in `.github/workflows/daily-jobs.yml`.
-Repository variables `JOBS_COMPANIES_CSV` and `JOBS_MANUAL_CSV` point to the published sheet tabs.
+`JOBS_COMPANIES_CSV` (the published "Jobs Feed" tab) and `JOBS_MANUAL_CSV` (the "Jobs Manual Roles" tab) are set in the workflow.
+
+Guards: if the sheet can't be read, or companies or roles fall by more than half, the scan keeps yesterday's
+`jobs.json`, `roles-ledger.json` and `history.json`, records why in `status.json`, opens a `data-guard` issue and
+fails the run. To accept a real drop, run the workflow by hand with `force` = true. Every run writes `status.json`
+with a `generatedAt` timestamp, so every run commits and a missing day in the history means a failed run.
 
 Job listings belong to the companies that posted them; always apply on the company's own page.
