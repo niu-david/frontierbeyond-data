@@ -122,6 +122,7 @@ const companies = await writeFeed({
       linkedin: isUrl(r.linkedin),
       episodes: list(r.episode_slugs),
       openRoles: tracked ? job.roles.length : null,
+      jobsSlug: job?.slug || null, // for links to frontierbeyond.com/jobs/?company=<jobsSlug>
       logo: job?.logo || null,
       logoBg: job?.logoBg || null,
       color: job?.color || null,
