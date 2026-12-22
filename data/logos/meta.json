@@ -325,5 +325,10 @@
   "src": "https://www.google.com/s2/favicons?domain=www.stellerian.com&sz=128",
   "fetched": "2026-12-18",
   "color": null
+ },
+ "lore-space": {
+  "src": "https://lorespace.io/favicon.png",
+  "fetched": "2026-12-21",
+  "color": "#b7fd19"
  }
 }
