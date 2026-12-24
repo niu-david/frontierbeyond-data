@@ -149,7 +149,7 @@ const boards = {
     const out = [];
     for (let offset = 0; offset < 1000; offset += 100) {
       const data = await getJson(`https://api.smartrecruiters.com/v1/companies/${slug}/postings?limit=100&offset=${offset}`);
-      if (!data?.content) return offset ? out : null;
+      if (!data?.content) return null; // never a partial list, see workday
       for (const j of data.content) out.push({ title: j.name, location: [j.location?.city, j.location?.region, j.location?.country].filter(Boolean).join(", "), url: `https://jobs.smartrecruiters.com/${slug}/${j.id}`, posted: j.releasedDate?.slice(0, 10) || null, remote: Boolean(j.location?.remote) });
       if (data.content.length < 100) break;
     }
@@ -182,7 +182,7 @@ const boards = {
     const out = [];
     for (let offset = 0; offset < 1000; offset += 100) {
       const data = await getJson(`https://www.amazon.jobs/en/search.json?base_query=${encodeURIComponent(slug)}&loc_query=Washington%2C%20United%20States&country=USA&result_limit=100&offset=${offset}`);
-      if (!data?.jobs) return offset ? out : null;
+      if (!data?.jobs) return null; // never a partial list, see workday
       // amazon.jobs search also matches roles that only mention the program; keep space-hardware roles.
       for (const j of data.jobs.filter((x) => /leo|kuiper|satellite|spacecraft|antenna|payload|avionics|aerospace|\brf\b|gnc|propulsion|launch|ground (station|segment|control)|phased array|orbit/i.test(x.title))) out.push({ title: j.title, location: j.normalized_location || j.location || "", url: `https://www.amazon.jobs${j.job_path}`, posted: j.posted_date ? new Date(j.posted_date).toISOString().slice(0, 10) : null });
       if (data.jobs.length < 100) break;
