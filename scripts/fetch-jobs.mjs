@@ -80,6 +80,55 @@ export const jobFunction = (title) => FUNCTIONS.find(([, pattern]) => pattern.te
 
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
+// ---- Workday rate limits --------------------------------------------------------------
+// Workday answers 429 when it's asked too fast, sometimes on the first request, and it can
+// hit several companies in one run. So: wait as long as Retry-After says, otherwise back off
+// 15s, 30s, 60s, 120s (plus jitter), and leave gaps between companies and between pages.
+
+const WORKDAY = {
+  retries: 4,
+  backoffMs: 15_000,          // first wait after a 429 with no Retry-After; doubles each time
+  maxWaitMs: 10 * 60_000,     // most time one company may spend waiting on retries
+  companyGapMs: 30_000,       // between Workday companies, plus up to 50%
+  pageGapMs: 2_000,           // between pages, plus up to 50%
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const jitter = (ms) => Math.round(ms * (1 + Math.random() * 0.5)); // never shorter than ms
+
+// Retry-After is either seconds or an HTTP date. Returns ms, or null if missing or unreadable.
+function retryAfterMs(value) {
+  const text = (value || "").trim();
+  if (/^\d+$/.test(text)) return Number(text) * 1000;
+  const at = /[a-z]/i.test(text) ? Date.parse(text) : NaN;
+  return Number.isNaN(at) ? null : Math.max(0, at - Date.now());
+}
+
+// One page of a Workday board, with retries. `budget.ms` is shared by all of a company's pages.
+async function workdayPage(url, init, budget) {
+  for (let attempt = 0; ; attempt += 1) {
+    let wait = 4000 * (attempt + 1); // network errors and other bad responses: short retries
+    try {
+      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(20000) });
+      if (response.ok) return await response.json();
+      const header = response.headers.get("retry-after");
+      if (process.env.DEBUG_BOARDS) console.warn(`  ${response.status} ${url}${response.status === 429 ? ` (Retry-After: ${header ?? "none"})` : ""}`);
+      if (response.status === 429) {
+        const backoff = jitter(WORKDAY.backoffMs * 2 ** attempt);
+        const asked = retryAfterMs(header);
+        // Never sooner than asked. A second of our own on top covers rounding and "0".
+        wait = asked === null ? backoff : asked + jitter(1000);
+      }
+    } catch {}
+    if (attempt >= WORKDAY.retries) return null;
+    // Asked to wait longer than we can: stop, rather than knock again too early.
+    if (wait > budget.ms) { console.warn(`  Workday: giving up, next retry needs ${Math.round(wait / 1000)}s`); return null; }
+    budget.ms -= wait;
+    if (process.env.DEBUG_BOARDS) console.warn(`  retry ${attempt + 1}/${WORKDAY.retries} in ${Math.round(wait / 1000)}s`);
+    await sleep(wait);
+  }
+}
+let workdayUsed = false;
+
 // ---- Job boards ---------------------------------------------------------------------
 // Each returns [{ title, location, url, posted, remote }] or null if the board can't be read.
 
@@ -116,16 +165,15 @@ const boards = {
     const base = `https://${tenant}.${wd}.myworkdayjobs.com`;
     const headers = { "Content-Type": "application/json", Accept: "application/json", "Accept-Language": "en-US", Origin: base, Referer: `${base}/${site}`, "User-Agent": "Mozilla/5.0 (compatible; FrontierBeyondJobs/1.0; +https://frontierbeyond.com/jobs/)" };
     const out = [];
+    const budget = { ms: WORKDAY.maxWaitMs };
+    if (workdayUsed) await sleep(jitter(WORKDAY.companyGapMs));
+    workdayUsed = true;
     for (let offset = 0; offset < 2000; offset += 20) {
-      let data = null;
-      for (let attempt = 0; attempt < 4 && !data; attempt += 1) {
-        if (attempt) await new Promise((r) => setTimeout(r, 4000 * attempt));
-        data = await getJson(`${base}/wday/cxs/${tenant}/${site}/jobs`, { method: "POST", headers, body: JSON.stringify({ appliedFacets: {}, limit: 20, offset, searchText: "Washington" }) });
-      }
+      const data = await workdayPage(`${base}/wday/cxs/${tenant}/${site}/jobs`, { method: "POST", headers, body: JSON.stringify({ appliedFacets: {}, limit: 20, offset, searchText: "Washington" }) }, budget);
       if (!data?.jobPostings) return offset ? out : null;
       for (const j of data.jobPostings) out.push({ title: j.title, location: j.locationsText || "", url: `${base}/${site}${j.externalPath}`, posted: null });
       if (data.jobPostings.length < 20 || offset + 20 >= (data.total || 0)) break;
-      await new Promise((r) => setTimeout(r, 700));
+      await sleep(jitter(WORKDAY.pageGapMs));
     }
     return out;
   },
