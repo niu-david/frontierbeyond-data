@@ -170,7 +170,7 @@ const boards = {
     workdayUsed = true;
     for (let offset = 0; offset < 2000; offset += 20) {
       const data = await workdayPage(`${base}/wday/cxs/${tenant}/${site}/jobs`, { method: "POST", headers, body: JSON.stringify({ appliedFacets: {}, limit: 20, offset, searchText: "Washington" }) }, budget);
-      if (!data?.jobPostings) return offset ? out : null;
+      if (!data?.jobPostings) return null; // a partial list would mark the missing roles closed
       for (const j of data.jobPostings) out.push({ title: j.title, location: j.locationsText || "", url: `${base}/${site}${j.externalPath}`, posted: null });
       if (data.jobPostings.length < 20 || offset + 20 >= (data.total || 0)) break;
       await sleep(jitter(WORKDAY.pageGapMs));
