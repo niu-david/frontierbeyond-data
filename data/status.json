@@ -1,20 +1,22 @@
 {
- "updated": "2026-12-24",
- "generatedAt": "2026-12-24T19:36:37.947Z",
- "bytes": 695230,
+ "updated": "2026-12-25",
+ "generatedAt": "2026-12-25T19:28:10.865Z",
+ "bytes": 694047,
  "overLimit": false,
- "errors": [],
+ "errors": [
+  "Boeing"
+ ],
  "guard": [],
  "feeds": {
   "companies": {
    "file": "companies.json",
    "count": 58,
-   "updated": "2026-12-24"
+   "updated": "2026-12-25"
   },
   "resources": {
    "file": "resources.json",
    "count": 35,
-   "updated": "2026-12-24"
+   "updated": "2026-12-25"
   }
  }
 }
