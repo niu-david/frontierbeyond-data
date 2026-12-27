@@ -1,23 +1,23 @@
 {
- "updated": "2026-12-26",
- "generatedAt": "2026-12-27T05:23:56.860Z",
- "bytes": 881313,
+ "updated": "2026-12-27",
+ "generatedAt": "2026-12-27T18:35:45.400Z",
+ "bytes": 882312,
  "overLimit": false,
  "errors": [
-  "Blue Origin",
-  "Boeing"
+  "BlackSky",
+  "Xplore"
  ],
  "guard": [],
  "feeds": {
   "companies": {
    "file": "companies.json",
    "count": 85,
-   "updated": "2026-12-26"
+   "updated": "2026-12-27"
   },
   "resources": {
    "file": "resources.json",
    "count": 87,
-   "updated": "2026-12-26"
+   "updated": "2026-12-27"
   }
  }
 }
