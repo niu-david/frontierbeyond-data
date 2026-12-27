@@ -12,6 +12,17 @@
 // live, so a refresh never needs a Netlify deploy.
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import {
+  salaryFields,
+  salaryFromAmazon,
+  salaryFromAshby,
+  salaryFromGreenhouse,
+  salaryFromLever,
+  salaryFromManual,
+  salaryFromSmartRecruiters,
+  salaryFromWorkable,
+  salaryFromWorkday,
+} from "./salary.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const outIndex = process.argv.indexOf("--out");
@@ -22,13 +33,15 @@ const UA = { "User-Agent": "FrontierBeyond jobs page (frontierbeyond.com/jobs)" 
 
 // ---- Helpers ------------------------------------------------------------------------
 
-async function getJson(url, init = {}) {
+async function getJson(url, init = {}, timeoutMs = 20000) {
   try {
-    const response = await fetch(url, { ...init, headers: { ...UA, ...(init.headers || {}) }, signal: AbortSignal.timeout(20000) });
+    const response = await fetch(url, { ...init, headers: { ...UA, ...(init.headers || {}) }, signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) { if (process.env.DEBUG_BOARDS) console.warn(`  ${response.status} ${url}`); return null; }
     return await response.json();
   } catch { return null; }
 }
+
+const withSalary = (job, parsed) => ({ ...job, ...salaryFields(parsed) });
 
 async function getText(url) {
   try {
@@ -134,30 +147,32 @@ let workdayUsed = false;
 
 const boards = {
   async greenhouse(slug) {
-    const data = await getJson(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`);
-    return data?.jobs ? data.jobs.map((j) => ({ title: j.title, location: j.location?.name || "", url: j.absolute_url, posted: (j.first_published || j.updated_at || "").slice(0, 10) || null })) : null;
+    // content=true is still one request per board and includes the posted description.
+    // pay_input_ranges live on per-job URLs; those extra calls are skipped.
+    const data = await getJson(`https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true`, {}, 60000);
+    return data?.jobs ? data.jobs.map((j) => withSalary({ title: j.title, location: j.location?.name || "", url: j.absolute_url, posted: (j.first_published || j.updated_at || "").slice(0, 10) || null }, salaryFromGreenhouse(j))) : null;
   },
   async lever(slug) {
     const data = await getJson(`https://api.lever.co/v0/postings/${slug}?mode=json`);
-    return Array.isArray(data) ? data.map((j) => ({ title: j.text, location: [j.categories?.location, ...(j.categories?.allLocations || [])].filter(Boolean).join(" / "), url: j.hostedUrl, posted: j.createdAt ? new Date(j.createdAt).toISOString().slice(0, 10) : null, remote: j.workplaceType === "remote" })) : null;
+    return Array.isArray(data) ? data.map((j) => withSalary({ title: j.text, location: [j.categories?.location, ...(j.categories?.allLocations || [])].filter(Boolean).join(" / "), url: j.hostedUrl, posted: j.createdAt ? new Date(j.createdAt).toISOString().slice(0, 10) : null, remote: j.workplaceType === "remote" }, salaryFromLever(j))) : null;
   },
   async ashby(slug) {
-    const data = await getJson(`https://api.ashbyhq.com/posting-api/job-board/${slug}`);
-    return data?.jobs ? data.jobs.filter((j) => j.isListed !== false).map((j) => ({ title: j.title, location: [j.location, ...(j.secondaryLocations || []).map((l) => l.location)].filter(Boolean).join(" / "), url: j.jobUrl, posted: j.publishedAt?.slice(0, 10) || null, remote: Boolean(j.isRemote) })) : null;
+    const data = await getJson(`https://api.ashbyhq.com/posting-api/job-board/${slug}?includeCompensation=true`);
+    return data?.jobs ? data.jobs.filter((j) => j.isListed !== false).map((j) => withSalary({ title: j.title, location: [j.location, ...(j.secondaryLocations || []).map((l) => l.location)].filter(Boolean).join(" / "), url: j.jobUrl, posted: j.publishedAt?.slice(0, 10) || null, remote: Boolean(j.isRemote) }, salaryFromAshby(j))) : null;
   },
   async smartrecruiters(slug) {
     const out = [];
     for (let offset = 0; offset < 1000; offset += 100) {
       const data = await getJson(`https://api.smartrecruiters.com/v1/companies/${slug}/postings?limit=100&offset=${offset}`);
       if (!data?.content) return null; // never a partial list, see workday
-      for (const j of data.content) out.push({ title: j.name, location: [j.location?.city, j.location?.region, j.location?.country].filter(Boolean).join(", "), url: `https://jobs.smartrecruiters.com/${slug}/${j.id}`, posted: j.releasedDate?.slice(0, 10) || null, remote: Boolean(j.location?.remote) });
+      for (const j of data.content) out.push(withSalary({ title: j.name, location: [j.location?.city, j.location?.region, j.location?.country].filter(Boolean).join(", "), url: `https://jobs.smartrecruiters.com/${slug}/${j.id}`, posted: j.releasedDate?.slice(0, 10) || null, remote: Boolean(j.location?.remote) }, salaryFromSmartRecruiters(j)));
       if (data.content.length < 100) break;
     }
     return out;
   },
   async workable(slug) {
     const data = await getJson(`https://apply.workable.com/api/v1/widget/accounts/${slug}`);
-    return data?.jobs ? data.jobs.map((j) => ({ title: j.title, location: [j.city, j.state, j.country].filter(Boolean).join(", "), url: j.url || j.shortlink, posted: j.published_on || null, remote: Boolean(j.telecommuting) })) : null;
+    return data?.jobs ? data.jobs.map((j) => withSalary({ title: j.title, location: [j.city, j.state, j.country].filter(Boolean).join(", "), url: j.url || j.shortlink, posted: j.published_on || null, remote: Boolean(j.telecommuting) }, salaryFromWorkable(j))) : null;
   },
   // slug: "tenant/wdN/site", e.g. "blueorigin/wd5/BlueOrigin". Searches "Washington" to keep it small.
   async workday(slug) {
@@ -171,7 +186,8 @@ const boards = {
     for (let offset = 0; offset < 2000; offset += 20) {
       const data = await workdayPage(`${base}/wday/cxs/${tenant}/${site}/jobs`, { method: "POST", headers, body: JSON.stringify({ appliedFacets: {}, limit: 20, offset, searchText: "Washington" }) }, budget);
       if (!data?.jobPostings) return null; // a partial list would mark the missing roles closed
-      for (const j of data.jobPostings) out.push({ title: j.title, location: j.locationsText || "", url: `${base}/${site}${j.externalPath}`, posted: null });
+      // List payload only. Per-job Workday detail URLs are not fetched, to avoid extra 429s.
+      for (const j of data.jobPostings) out.push(withSalary({ title: j.title, location: j.locationsText || "", url: `${base}/${site}${j.externalPath}`, posted: null }, salaryFromWorkday(j)));
       if (data.jobPostings.length < 20 || offset + 20 >= (data.total || 0)) break;
       await sleep(jitter(WORKDAY.pageGapMs));
     }
@@ -184,7 +200,7 @@ const boards = {
       const data = await getJson(`https://www.amazon.jobs/en/search.json?base_query=${encodeURIComponent(slug)}&loc_query=Washington%2C%20United%20States&country=USA&result_limit=100&offset=${offset}`);
       if (!data?.jobs) return null; // never a partial list, see workday
       // amazon.jobs search also matches roles that only mention the program; keep space-hardware roles.
-      for (const j of data.jobs.filter((x) => /leo|kuiper|satellite|spacecraft|antenna|payload|avionics|aerospace|\brf\b|gnc|propulsion|launch|ground (station|segment|control)|phased array|orbit/i.test(x.title))) out.push({ title: j.title, location: j.normalized_location || j.location || "", url: `https://www.amazon.jobs${j.job_path}`, posted: j.posted_date ? new Date(j.posted_date).toISOString().slice(0, 10) : null });
+      for (const j of data.jobs.filter((x) => /leo|kuiper|satellite|spacecraft|antenna|payload|avionics|aerospace|\brf\b|gnc|propulsion|launch|ground (station|segment|control)|phased array|orbit/i.test(x.title))) out.push(withSalary({ title: j.title, location: j.normalized_location || j.location || "", url: `https://www.amazon.jobs${j.job_path}`, posted: j.posted_date ? new Date(j.posted_date).toISOString().slice(0, 10) : null }, salaryFromAmazon(j)));
       if (data.jobs.length < 100) break;
     }
     return out;
@@ -290,7 +306,7 @@ for (const source of sources) {
         .map((j) => ({ ...j, remote: Boolean(j.remote) || remotePattern.test(j.location) }))
         .filter((j) => waPattern.test(j.location) || (source.waHq && j.remote && !j.location))
         .filter((j) => !/general application|amazing candidate|talent (pool|community|network)|don.t see|future opportunit|interest form|resume drop/i.test(j.title))
-        .map((j) => ({ id: j.url, title: String(j.title).trim(), location: j.location, url: j.url, function: jobFunction(j.title), remote: j.remote, posted: j.posted || null }));
+        .map((j) => ({ id: j.url, title: String(j.title).trim(), location: j.location, url: j.url, function: jobFunction(j.title), remote: j.remote, posted: j.posted || null, ...salaryFields(j) }));
     }
   }
   companies.push(entry);
@@ -305,7 +321,7 @@ if (process.env.JOBS_MANUAL_CSV) {
       if (!entry) { entry = { company: r.company, slug: slugify(r.company), city: "", waHq: false, careersUrl: null, ats: null, status: "manual", roles: [] }; companies.push(entry); }
       if (entry.status === "not-tracked") entry.status = "manual";
       const url = r.url || r.link || entry.careersUrl || "";
-      entry.roles.push({ id: url ? `${url}#${r.title}` : `${r.company}#${r.title}`, title: r.title, location: r.location || r.city || "Washington", url, function: r.function || jobFunction(r.title), remote: /remote/i.test(r.location || ""), posted: /^\d{4}-\d{2}-\d{2}$/.test(r.posted || "") ? r.posted : null, manual: true });
+      entry.roles.push({ id: url ? `${url}#${r.title}` : `${r.company}#${r.title}`, title: r.title, location: r.location || r.city || "Washington", url, function: r.function || jobFunction(r.title), remote: /remote/i.test(r.location || ""), posted: /^\d{4}-\d{2}-\d{2}$/.test(r.posted || "") ? r.posted : null, manual: true, ...salaryFields(salaryFromManual(r)) });
     }
   }
 }
