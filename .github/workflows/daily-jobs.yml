@@ -3,9 +3,15 @@ name: Daily jobs scan
 # Scans Washington space and hard tech job boards every morning and commits the results
 # to data/. frontierbeyond.com/jobs reads data/jobs.json and data/history.json live,
 # so no website deploy is needed. Public repo: GitHub Actions minutes are free.
+#
+# GitHub cron is UTC. Times below are chosen for PST (UTC-8). When PDT starts in March
+# (UTC-7), each slot lands one hour later in Pacific: 6:47 AM, 12:17 PM, and 2:41 PM.
+# Minutes avoid :00/:15/:30, when GitHub's scheduler is most congested.
 on:
   schedule:
-    - cron: "23 13 * * *"   # about 5:23 am Pacific
+    - cron: "47 13 * * *"   # 5:47 AM PST / 6:47 AM PDT — primary, before the 7:30 AM PT newsletter
+    - cron: "17 19 * * *"   # 11:17 AM PST / 12:17 PM PDT — backup if the morning run is dropped or very late
+    - cron: "41 21 * * *"   # 1:41 PM PST / 2:41 PM PDT — second backup
   workflow_dispatch:
     inputs:
       mode:
@@ -18,13 +24,69 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: read   # scheduled backups check whether today's scan already succeeded
 
 concurrency:
   group: daily-jobs
   cancel-in-progress: false
 
 jobs:
+  # Cheap scheduled-only check. Manual workflow_dispatch always scans (mode/force unchanged).
+  # A successful run that started today Pacific means backups exit as a no-op.
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Skip scheduled backup if today's scan already succeeded
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "schedule" ]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "Event ${EVENT_NAME}: manual runs always scan."
+            exit 0
+          fi
+
+          today=$(TZ=America/Los_Angeles date +%Y-%m-%d)
+          echo "Pacific date: ${today}"
+
+          # Fail open: if the Actions API cannot be read, do the scan.
+          if ! runs=$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/daily-jobs.yml/runs?branch=${BRANCH}&status=success&per_page=30" \
+            --jq '.workflow_runs[] | "\(.id)\t\(.run_started_at)\t\(.event)"'); then
+            echo "Could not list workflow runs; continuing with the scan."
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          skip=false
+          while IFS=$'\t' read -r id started event; do
+            [ -z "${id}" ] && continue
+            [ "${id}" = "${CURRENT_RUN_ID}" ] && continue
+            started_day=$(TZ=America/Los_Angeles date -d "${started}" +%Y-%m-%d)
+            if [ "${started_day}" = "${today}" ]; then
+              echo "Found successful run ${id} (${event}) started ${started} (${started_day} PT)."
+              skip=true
+              break
+            fi
+          done <<< "${runs}"
+
+          echo "skip=${skip}" >> "$GITHUB_OUTPUT"
+          if [ "${skip}" = "true" ]; then
+            echo "Today's scan already succeeded; this scheduled run is a no-op."
+          else
+            echo "No successful scan yet today; continuing."
+          fi
+
   scan:
+    needs: guard
+    if: needs.guard.outputs.skip != 'true'
     runs-on: ubuntu-latest
     env:
       # Published tabs of the PNW Space Companies (Master) sheet.
