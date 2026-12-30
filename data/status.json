@@ -1,7 +1,7 @@
 {
- "updated": "2026-12-29",
- "generatedAt": "2026-12-29T21:00:47.781Z",
- "bytes": 883242,
+ "updated": "2026-12-30",
+ "generatedAt": "2026-12-30T20:30:32.036Z",
+ "bytes": 882289,
  "overLimit": false,
  "errors": [],
  "guard": [],
@@ -9,12 +9,12 @@
   "companies": {
    "file": "companies.json",
    "count": 85,
-   "updated": "2026-12-29"
+   "updated": "2026-12-30"
   },
   "resources": {
    "file": "resources.json",
    "count": 87,
-   "updated": "2026-12-29"
+   "updated": "2026-12-30"
   }
  }
 }
